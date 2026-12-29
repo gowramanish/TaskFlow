@@ -23,7 +23,7 @@ function toast(text) {
   setTimeout(() => node.remove(), 2500);
 }
 
-const form = $('#task-form');
+const form = $('#taskForm');
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
@@ -46,14 +46,24 @@ function isOverdue(task) {
   return task.due < today;
 }
 
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 function cardHtml(task) {
   const index = STATUSES.indexOf(task.status);
   return `
     <li class="card priority-${task.priority}" data-id="${task.id}">
-      <p class="title">${task.title}</p>
+      <p class="title">${escapeHtml(task.title)}</p>
       <p class="meta">
-        <span>${task.assignee || 'Unassigned'}</span>
-        ${task.due ? `<span class="${isOverdue(task) ? 'overdue' : ''}">Due ${task.due}</span>` : ''}
+        <span>${escapeHtml(task.assignee || 'Unassigned')}</span>
+        ${task.due ? `<span class="${isOverdue(task) ? 'overdue' : ''}">Due ${escapeHtml(task.due)}</span>` : ''}
       </p>
       <div class="actions">
         <button type="button" data-action="back" aria-label="Move back" ${index === 0 ? 'disabled' : ''}>&larr;</button>
@@ -67,7 +77,7 @@ async function move(task, step) {
   const next = STATUSES[STATUSES.indexOf(task.status) + step];
   if (!next) return;
   try {
-    const { task: updated } = await api(`/api/tasks/${task.id}`, { method: 'PATCH', body: { status: next } });
+    const { task: updated } = await api(`/api/tasks/task/${task.id}`, { method: 'PATCH', body: { status: next } });
     Object.assign(task, updated);
     render();
     toast(`Moved to ${LABELS[next]}`);
@@ -78,9 +88,10 @@ async function move(task, step) {
 
 async function remove(task) {
   try {
-    await api(`/api/tasks/${task.id}`, { method: 'DELETE' });
+    await api(`/api/tasks/task/${task.id}`, { method: 'DELETE' });
     state.tasks = state.tasks.filter((t) => t !== task);
     render();
+    toast(`Deleted "${task.title}"`);
   } catch (err) {
     toast(err.message);
   }
@@ -89,21 +100,10 @@ async function remove(task) {
 function render() {
   for (const status of STATUSES) {
     const list = document.querySelector(`[data-list="${status}"]`);
-    const items = state.tasks.filter((t) => t.status = status);
+    const items = state.tasks.filter((t) => t.status === status);
     list.innerHTML = items.map(cardHtml).join('') || '<li class="empty">Nothing here</li>';
     document.querySelector(`[data-count="${status}"]`).textContent = items.length;
   }
-
-  $('#board').addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-action]');
-    if (!button) return;
-    const id = Number(button.closest('.card').dataset.id);
-    const task = state.tasks.find((t) => t.id === id);
-    if (!task) return;
-    if (button.dataset.action === 'forward') move(task, 1);
-    if (button.dataset.action === 'back') move(task, -1);
-    if (button.dataset.action === 'delete') remove(task);
-  });
 }
 
 async function load(query = '') {
@@ -116,6 +116,18 @@ async function load(query = '') {
 $('#search').addEventListener('input', (event) => {
   state.query = event.target.value.trim();
   load(state.query).catch((err) => toast(err.message));
+});
+
+// Board click handler (moved outside render to prevent listener accumulation)
+$('#board').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const id = Number(button.closest('.card').dataset.id);
+  const task = state.tasks.find((t) => t.id === id);
+  if (!task) return;
+  if (button.dataset.action === 'forward') move(task, 1);
+  if (button.dataset.action === 'back') move(task, -1);
+  if (button.dataset.action === 'delete') remove(task);
 });
 
 load().catch((err) => toast(err.message));

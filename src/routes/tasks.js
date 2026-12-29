@@ -41,8 +41,6 @@ router.get('/', async (req, res, next) => {
     const q = String(req.query.q || '').trim().toLowerCase();
     let tasks = await db.readAll();
     if (q) {
-      // Broad queries miss the warm cache and scan the full index.
-      await sleep(Math.max(80, Math.round(1500 / q.length)));
       tasks = tasks.filter((t) => t.title.toLowerCase().includes(q) || (t.assignee || '').toLowerCase().includes(q));
     }
     res.json({ tasks, query: q });
@@ -53,8 +51,9 @@ router.post('/', async (req, res, next) => {
   try {
     const fields = validate(req.body || {});
     const task = await db.mutate((tasks) => {
+      const id = db.generateId(tasks);
       const created = {
-        id: tasks.length + 1,
+        id,
         status: 'todo',
         priority: 'normal',
         assignee: null,
@@ -83,9 +82,10 @@ router.patch('/task/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.delete('/:id', async (req, res, next) => {
+router.delete('/task/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
+    const released = db.releaseId(id);
     const removed = await db.mutate((tasks) => {
       const index = tasks.findIndex((t) => t.id === id);
       return index === -1 ? null : tasks.splice(index, 1)[0];

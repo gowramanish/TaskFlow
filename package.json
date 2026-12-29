@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "reset": "node -e \"require('fs').copyFileSync('data/seed.json','data/tasks.json')\""
+    "reset": "node -e \"require('fs').copyFileSync('data/seed.json','data/tasks.json')\"",
+    "test": "node tests/test_api.js"
   },
   "engines": {
     "node": ">=18"

@@ -6,9 +6,9 @@ const app = express();
 const PORT = Number(process.env.PORT) || 4102;
 
 app.disable('x-powered-by');
+app.use(express.json({ limit: '20kb' }));  // Moved before routes
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/tasks', require('./src/routes/tasks'));
-app.use(express.json({ limit: '20kb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
